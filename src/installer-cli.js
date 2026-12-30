@@ -26,7 +26,7 @@ export function museCliInstallCommand(platform = process.platform) {
 }
 
 export function parseArgs(argv) {
-  const opts = { command: "install", dryRun: false, yes: false, configPath: null, pluginEntry: null, help: false, port: null, editors: null, withAntigravity: false, noAntigravity: false, extendAntigravity: false, extendPort: null, subagentsShape: false, host: null, rotateToken: false, computerUse: false, computerUseHost: null, computerUsePort: null, computerUseArgs: [], logPath: null, extensionsDir: null, copyFallback: false };
+  const opts = { command: "install", dryRun: false, yes: false, configPath: null, pluginEntry: null, help: false, port: null, editors: null, withAntigravity: false, noAntigravity: false, extendAntigravity: false, extendPort: null, subagentsShape: false, host: null, rotateToken: false, computerUse: false, computerUseHost: null, computerUsePort: null, computerUseArgs: [], logPath: null, extensionsDir: null, copyFallback: false, stripTools: false, backend: null };
   const args = [...argv];
   if (args[0] && !args[0].startsWith("-")) {
     opts.command = args.shift();
@@ -49,6 +49,9 @@ export function parseArgs(argv) {
     else if (a.startsWith("--plugin-entry=")) opts.pluginEntry = a.slice("--plugin-entry=".length);
     else if (a === "--port") opts.port = Number(args[++i]);
     else if (a.startsWith("--port=")) opts.port = Number(a.slice("--port=".length));
+    else if (a === "--strip-tools") opts.stripTools = true;
+    else if (a === "--backend") opts.backend = args[++i] ?? null;
+    else if (a.startsWith("--backend=")) opts.backend = a.slice("--backend=".length);
     else if (a === "--editors") opts.editors = (args[++i] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
     else if (a.startsWith("--editors=")) opts.editors = a.slice("--editors=".length).split(",").map((x) => x.trim()).filter(Boolean);
     else if (a === "--with-antigravity") opts.withAntigravity = true;
@@ -99,7 +102,13 @@ Options:
   --plugin-entry <v>   Plugin entry to write instead of a copied local folder,
                        e.g. --plugin-entry opencode-muse-plugin to use the
                        published npm package name (OpenCode fetches it).
-  --port <n>           Local proxy port (default 8787, env OPENCODE_MUSE_PLUGIN_PORT).
+  --port <n>           Local proxy port (default 18787, env
+                       OPENCODE_MUSE_PLUGIN_PORT or PORT).
+  --strip-tools        With serve: drop client tools/tool_choice before
+                       they reach the prompt (env
+                       OPENCODE_MUSE_PLUGIN_STRIP_TOOLS=1).
+  --backend <cmd>      With serve: CLI backend command/path (default
+                       muse-cli, env OPENCODE_MUSE_PLUGIN_MUSE_CLI).
   --editors <list>     Comma list to auto-link: opencode,editor,continue
                        (default: all — each only if detected on your machine).
                        Including "antigravity" here is an explicit opt-in to

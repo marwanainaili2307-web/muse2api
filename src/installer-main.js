@@ -153,7 +153,13 @@ async function serveMain(opts) {
   const { MODEL_ID } = await import("./core.js");
   let proxy;
   try {
-    proxy = await startProxy({ port: opts.port ?? undefined });
+    proxy = await startProxy({
+      port: opts.port ?? undefined,
+      providerOptions: {
+        ...(opts.stripTools ? { stripTools: true } : {}),
+        ...(opts.backend ? { command: opts.backend } : {}),
+      },
+    });
     const { port, tokenPath } = proxy;
     console.log(`opencode-muse-plugin proxy listening on http://127.0.0.1:${port}/v1`);
     console.log(`Model: ${MODEL_ID}  |  Auth: Bearer token from ${tokenPath ?? "OPENCODE_MUSE_PLUGIN_TOKEN"}`);

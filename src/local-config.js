@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export const DEFAULT_PORT = 8787;
+export const DEFAULT_PORT = 18787;
 
 export function appConfigDir(env = process.env, home = homedir()) {
   const base = env.XDG_CONFIG_HOME || join(home, ".config");
@@ -42,7 +42,8 @@ export function ensureToken(env = process.env, home = homedir()) {
 }
 
 export function proxyPort(env = process.env, override) {
-  const n = Number(override ?? env.OPENCODE_MUSE_PLUGIN_PORT ?? env.CHEMSEDDINE201_PORT ?? DEFAULT_PORT);
+  const n = Number(override ?? env.OPENCODE_MUSE_PLUGIN_PORT
+    ?? env.CHEMSEDDINE201_PORT ?? env.PORT ?? DEFAULT_PORT);
   return Number.isInteger(n) && n > 0 && n < 65536 ? n : DEFAULT_PORT;
 }
 

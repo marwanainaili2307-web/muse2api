@@ -132,13 +132,20 @@ export function conversationIdOf(req, body) {
 
 async function complete(body, providerOptions, abortSignal, onProgress) {
   const opts = resolveOptions(providerOptions);
-  const tools = convertTools(body.tools);
+  // Termux fork: --strip-tools / OPENCODE_MUSE_PLUGIN_STRIP_TOOLS=1 drops
+  // client tool schemas entirely (some clients' schemas fail upstream).
+  const stripTools = providerOptions.stripTools
+    ?? (providerOptions.env ?? process.env).OPENCODE_MUSE_PLUGIN_STRIP_TOOLS === "1";
+  const tools = stripTools ? [] : convertTools(body.tools);
+  const turnOptions = stripTools
+    ? { ...providerOptions, toolCallsEnabled: false }
+    : providerOptions;
   const { text, promptText } = await sendWithDelta({
     conversationId: providerOptions.conversationId ?? null,
-    providerOptions,
+    providerOptions: turnOptions,
     prompt: convertMessages(body.messages),
     tools,
-    toolChoice: convertToolChoice(body.tool_choice),
+    toolChoice: stripTools ? undefined : convertToolChoice(body.tool_choice),
     modelId: requestedModel(body, providerOptions.env).id,
     abortSignal,
     onProgress,
@@ -370,7 +377,7 @@ export async function startProxy(options = {}) {
   const ensured = options.token
     ? { token: options.token, path: null, created: false }
     : ensureToken(env, home);
-  const port = proxyPort(env, options.port ?? DEFAULT_PORT);
+  const port = proxyPort(env, options.port);
   // The standalone server remembers which side chat belongs to which
   // editor chat across restarts (fingerprints only, see conversations.js).
   const conversationsFile = defaultConversationsFile(env);

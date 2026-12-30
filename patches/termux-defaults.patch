@@ -1,0 +1,124 @@
+Termux fork defaults for opencode-muse-plugin (against upstream main
+1d23512 / 0.10.1; re-check context before applying to npm 0.8.6):
+- Default proxy port 8787 -> 18787 (8787 collides on the target device),
+  honour plain PORT as a fallback, and fix startProxy() passing
+  DEFAULT_PORT as the override, which shadowed OPENCODE_MUSE_PLUGIN_PORT.
+- `serve --strip-tools`: drop client `tools`/`tool_choice` before they
+  reach the prompt and disable tool-call envelope parsing, for clients
+  whose tool schemas fail upstream. Also OPENCODE_MUSE_PLUGIN_STRIP_TOOLS=1.
+- `serve --backend <cmd>`: pluggable CLI backend (same value the
+  OPENCODE_MUSE_PLUGIN_MUSE_CLI env var already accepts), so the Node
+  muse-bot CLI can replace the Python muse-cli without code changes.
+Antigravity hooks are untouched and stay opt-in upstream.
+
+diff --git a/src/local-config.js b/src/local-config.js
+--- a/src/local-config.js
++++ b/src/local-config.js
+@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
+ import { homedir } from "node:os";
+ import { join } from "node:path";
+ 
+-export const DEFAULT_PORT = 8787;
++export const DEFAULT_PORT = 18787;
+ 
+ export function appConfigDir(env = process.env, home = homedir()) {
+   const base = env.XDG_CONFIG_HOME || join(home, ".config");
+@@ -42,7 +42,8 @@ export function ensureToken(env = process.env, home = homedir()) {
+ }
+ 
+ export function proxyPort(env = process.env, override) {
+-  const n = Number(override ?? env.OPENCODE_MUSE_PLUGIN_PORT ?? env.CHEMSEDDINE201_PORT ?? DEFAULT_PORT);
++  const n = Number(override ?? env.OPENCODE_MUSE_PLUGIN_PORT
++    ?? env.CHEMSEDDINE201_PORT ?? env.PORT ?? DEFAULT_PORT);
+   return Number.isInteger(n) && n > 0 && n < 65536 ? n : DEFAULT_PORT;
+ }
+ 
+diff --git a/src/proxy.js b/src/proxy.js
+--- a/src/proxy.js
++++ b/src/proxy.js
+@@ -132,13 +132,20 @@ export function conversationIdOf(req, body) {
+ 
+ async function complete(body, providerOptions, abortSignal, onProgress) {
+   const opts = resolveOptions(providerOptions);
+-  const tools = convertTools(body.tools);
++  // Termux fork: --strip-tools / OPENCODE_MUSE_PLUGIN_STRIP_TOOLS=1 drops
++  // client tool schemas entirely (some clients' schemas fail upstream).
++  const stripTools = providerOptions.stripTools
++    ?? (providerOptions.env ?? process.env).OPENCODE_MUSE_PLUGIN_STRIP_TOOLS === "1";
++  const tools = stripTools ? [] : convertTools(body.tools);
++  const turnOptions = stripTools
++    ? { ...providerOptions, toolCallsEnabled: false }
++    : providerOptions;
+   const { text, promptText } = await sendWithDelta({
+     conversationId: providerOptions.conversationId ?? null,
+-    providerOptions,
++    providerOptions: turnOptions,
+     prompt: convertMessages(body.messages),
+     tools,
+-    toolChoice: convertToolChoice(body.tool_choice),
++    toolChoice: stripTools ? undefined : convertToolChoice(body.tool_choice),
+     modelId: requestedModel(body, providerOptions.env).id,
+     abortSignal,
+     onProgress,
+@@ -370,7 +377,7 @@ export async function startProxy(options = {}) {
+   const ensured = options.token
+     ? { token: options.token, path: null, created: false }
+     : ensureToken(env, home);
+-  const port = proxyPort(env, options.port ?? DEFAULT_PORT);
++  const port = proxyPort(env, options.port);
+   // The standalone server remembers which side chat belongs to which
+   // editor chat across restarts (fingerprints only, see conversations.js).
+   const conversationsFile = defaultConversationsFile(env);
+diff --git a/src/installer-cli.js b/src/installer-cli.js
+--- a/src/installer-cli.js
++++ b/src/installer-cli.js
+@@ -25,7 +25,7 @@ export function museCliInstallCommand(platform = process.platform) {
+ }
+ 
+ export function parseArgs(argv) {
+-  const opts = { command: "install", dryRun: false, yes: false, configPath: null, pluginEntry: null, help: false, port: null, editors: null, withAntigravity: false, noAntigravity: false, extendAntigravity: false, extendPort: null, subagentsShape: false, host: null, rotateToken: false, computerUse: false, computerUseHost: null, computerUsePort: null, computerUseArgs: [], logPath: null, extensionsDir: null, copyFallback: false };
++  const opts = { command: "install", dryRun: false, yes: false, configPath: null, pluginEntry: null, help: false, port: null, editors: null, withAntigravity: false, noAntigravity: false, extendAntigravity: false, extendPort: null, subagentsShape: false, host: null, rotateToken: false, computerUse: false, computerUseHost: null, computerUsePort: null, computerUseArgs: [], logPath: null, extensionsDir: null, copyFallback: false, stripTools: false, backend: null };
+   const args = [...argv];
+   if (args[0] && !args[0].startsWith("-")) {
+     opts.command = args.shift();
+@@ -48,6 +48,9 @@ export function parseArgs(argv) {
+     else if (a.startsWith("--plugin-entry=")) opts.pluginEntry = a.slice("--plugin-entry=".length);
+     else if (a === "--port") opts.port = Number(args[++i]);
+     else if (a.startsWith("--port=")) opts.port = Number(a.slice("--port=".length));
++    else if (a === "--strip-tools") opts.stripTools = true;
++    else if (a === "--backend") opts.backend = args[++i] ?? null;
++    else if (a.startsWith("--backend=")) opts.backend = a.slice("--backend=".length);
+     else if (a === "--editors") opts.editors = (args[++i] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+     else if (a.startsWith("--editors=")) opts.editors = a.slice("--editors=".length).split(",").map((x) => x.trim()).filter(Boolean);
+     else if (a === "--with-antigravity") opts.withAntigravity = true;
+@@ -101,5 +104,11 @@ Options:
+                        published npm package name (OpenCode fetches it).
+-  --port <n>           Local proxy port (default 8787, env OPENCODE_MUSE_PLUGIN_PORT).
++  --port <n>           Local proxy port (default 18787, env
++                       OPENCODE_MUSE_PLUGIN_PORT or PORT).
++  --strip-tools        With serve: drop client tools/tool_choice before
++                       they reach the prompt (env
++                       OPENCODE_MUSE_PLUGIN_STRIP_TOOLS=1).
++  --backend <cmd>      With serve: CLI backend command/path (default
++                       muse-cli, env OPENCODE_MUSE_PLUGIN_MUSE_CLI).
+   --editors <list>     Comma list to auto-link: opencode,editor,continue
+                        (default: all — each only if detected on your machine).
+                        Including "antigravity" here is an explicit opt-in to
+diff --git a/src/installer-main.js b/src/installer-main.js
+--- a/src/installer-main.js
++++ b/src/installer-main.js
+@@ -153,7 +153,13 @@ async function serveMain(opts) {
+   const { MODEL_ID } = await import("./core.js");
+   let proxy;
+   try {
+-    proxy = await startProxy({ port: opts.port ?? undefined });
++    proxy = await startProxy({
++      port: opts.port ?? undefined,
++      providerOptions: {
++        ...(opts.stripTools ? { stripTools: true } : {}),
++        ...(opts.backend ? { command: opts.backend } : {}),
++      },
++    });
+     const { port, tokenPath } = proxy;
+     console.log(`opencode-muse-plugin proxy listening on http://127.0.0.1:${port}/v1`);
+     console.log(`Model: ${MODEL_ID}  |  Auth: Bearer token from ${tokenPath ?? "OPENCODE_MUSE_PLUGIN_TOKEN"}`);

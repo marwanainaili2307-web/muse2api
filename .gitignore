@@ -1,14 +1,16 @@
+# Local state — never commit configs, tokens, logs, or venvs.
 node_modules/
-.tmp-opencode-muse-plugin-*/
-*.zip
-*.tgz
-# Secrets — never commit
-token
-**/token
-*.token
+.venv/
+venv/
+dist/
+*.log
+logs/
 .env
 .env.*
-# Debug logs (may contain raw model replies)
-*.log
-debug*.txt
-*debug-log*
+!.env.example
+termux.env
+token
+server.json
+conversations.json
+*.ndjson
+.DS_Store
