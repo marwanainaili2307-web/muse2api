@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # test-local.sh — offline verification for the Termux fork.
 # Starts the proxy on 127.0.0.1:$TEST_PORT (default 18787) against a
 # stub backend CLI generated in a temp dir. No live external calls,

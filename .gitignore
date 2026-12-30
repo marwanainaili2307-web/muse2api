@@ -8,7 +8,7 @@ logs/
 .env
 .env.*
 !.env.example
-termux.env
+muse2api.env
 token
 server.json
 conversations.json

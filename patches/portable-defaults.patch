@@ -1,4 +1,4 @@
-Termux fork defaults for opencode-muse-plugin (against upstream main
+Portable fork defaults for opencode-muse-plugin (against upstream main
 1d23512 / 0.10.1; re-check context before applying to npm 0.8.6):
 - Default proxy port 8787 -> 18787 (8787 collides on the target device),
   honour plain PORT as a fallback, and fix startProxy() passing
@@ -41,7 +41,7 @@ diff --git a/src/proxy.js b/src/proxy.js
  async function complete(body, providerOptions, abortSignal, onProgress) {
    const opts = resolveOptions(providerOptions);
 -  const tools = convertTools(body.tools);
-+  // Termux fork: --strip-tools / OPENCODE_MUSE_PLUGIN_STRIP_TOOLS=1 drops
++  // Portable fork: --strip-tools / OPENCODE_MUSE_PLUGIN_STRIP_TOOLS=1 drops
 +  // client tool schemas entirely (some clients' schemas fail upstream).
 +  const stripTools = providerOptions.stripTools
 +    ?? (providerOptions.env ?? process.env).OPENCODE_MUSE_PLUGIN_STRIP_TOOLS === "1";

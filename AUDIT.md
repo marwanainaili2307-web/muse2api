@@ -154,14 +154,14 @@ the Node backend makes the whole chain unnecessary.
 
 ## Scaffold in this folder
 
-- `patches/termux-defaults.patch` — port 18787 + `PORT` fallback +
+- `patches/portable-defaults.patch` — port 18787 + `PORT` fallback +
   env-shadowing fix, `serve --strip-tools`, `serve --backend <cmd>`.
   Antigravity code untouched, still opt-in.
-- `install-termux.sh` — checks Termux/arch/Node, installs muse-bot
+- `install.sh` — checks Termux/arch/Node, installs muse-bot
   (default) or Python muse-cli into XDG data dirs, writes non-secret
-  `termux.env` under `XDG_CONFIG_HOME`, refuses nothing silently.
+  `muse2api.env` under `XDG_CONFIG_HOME`, refuses nothing silently.
   No credentials handled, no Antigravity hooks.
-- `serve-termux.sh` — sources `termux.env`, serves on 127.0.0.1:18787.
+- `serve.sh` — sources `muse2api.env`, serves on 127.0.0.1:18787.
 - `test-local.sh` — offline stub-backend verification (binding,
   models shape/auth, buffered + tool_calls + strip-tools + SSE,
   502 error propagation). No live calls.
